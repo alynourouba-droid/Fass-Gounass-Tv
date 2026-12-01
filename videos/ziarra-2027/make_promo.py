@@ -21,7 +21,9 @@ FONT = {
     "amiri": F + "/fontsource-amiri/files/amiri-arabic-700-normal.woff",
 }
 vid = lambda n: glob.glob(f"{U}/*_{n}.mp4")[0]
-PHOTO1 = f"{U}/67811616-image.jpg"
+PHOTO1 = f"{U}/b4645bd1-image.jpg"
+PHOTO3 = f"{U}/5012d355-image.jpg"
+PHOTO4 = f"{U}/e9c7e8fe-image.jpg"
 PHOTO2 = f"{U}/8197f1c8-image.jpg"
 
 GOLD = [(255, 236, 160), (226, 177, 66), (176, 124, 30), (246, 214, 120)]
@@ -233,7 +235,8 @@ P1 = Image.open(PHOTO1).convert("RGB")
 P2 = Image.open(PHOTO2).convert("RGB")
 
 def circle_medallion(size):
-    face = P1.crop((70, 70, 560, 560)).resize((size, size), Image.LANCZOS)
+    k_ = P1.width / 622
+    face = P1.crop(tuple(int(v * k_) for v in (70, 70, 560, 560))).resize((size, size), Image.LANCZOS)
     m = Image.new("L", (size * 4, size * 4), 0)
     ImageDraw.Draw(m).ellipse([0, 0, size * 4 - 1, size * 4 - 1], fill=255)
     m = m.resize((size, size), Image.LANCZOS)
@@ -270,8 +273,8 @@ def build_lower_third():
     y0 = 912
     # dark gradient bottom
     g = np.zeros((H - y0 + 60, W, 4), np.uint8)
-    g[..., 3] = (np.linspace(0, 1, g.shape[0]) ** 1.3 * 170).astype(np.uint8)[:, None]
-    lt.alpha_composite(Image.fromarray(g, "RGBA"), (0, y0 - 60))
+    g[..., 3] = (np.linspace(0, 1, g.shape[0]) ** 1.3 * 190).astype(np.uint8)[:, None]
+    lt.alpha_composite(Image.fromarray(g, "RGBA").resize((W, g.shape[0] + 140)), (0, y0 - 200))
     # bar
     bar = Image.new("RGBA", (1180, 118), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bar)
@@ -463,7 +466,8 @@ class Portrait(Seg):
         return np.asarray(c.convert("RGB")).astype(np.float32) * VIG
 
 class Clip(Seg):
-    def __init__(self, n, start, dur, zoom=(1.0, 1.08), pan=(0.0, 0.0), muted=True, lt_anim=False, kick=None):
+    def __init__(self, n, start, dur, zoom=(1.0, 1.08), pan=(0.0, 0.0), muted=True, lt_anim=False, kick=None, caption=None):
+        self.caption = caption
         self.dur = dur
         self.r = Reader(vid(n), start, dur)
         self.zoom, self.pan, self.lt_anim, self.kick = zoom, pan, lt_anim, kick
@@ -479,6 +483,11 @@ class Clip(Seg):
         lower_third(c, t, self.lt_anim)
         if self.kick is not None:
             draw_kicker(c, self.kick, t, self.dur)
+        if self.caption is not None:
+            ba = ramp(t, 0.4, 0.9) * (1 - ramp(t, self.dur - 1.0, self.dur - 0.5))
+            if ba > 0:
+                c.alpha_composite(with_alpha(self.caption.back, ba), (-40, 840 - 100))
+            self.caption.draw(c, 80, 840, t, 0.6, self.dur - 1.0)
         return np.asarray(c.convert("RGB")).astype(np.float32)
 
     def close(self):
@@ -567,22 +576,142 @@ class Outro(Seg):
         fade = 1 - ramp(t, self.dur - 1.0, self.dur)
         return arr * fade
 
+
+# ---------------------------------------------------------------- kinetic text
+class Kinetic:
+    """letter-by-letter animated text"""
+    def __init__(self, txt, fk, size, color="gold", track=0, glow=True, stagger=0.035, rise=36):
+        f = font(fk, size)
+        self.chars = []
+        x = 0.0
+        for ch in txt:
+            w_ = f.getlength(ch)
+            if ch != " ":
+                lay = text_layer(ch, fk, size, color=color, glow=glow)
+                self.chars.append((x, lay))
+            x += w_ + track
+        self.width = x - track
+        self.size, self.stagger, self.rise = size, stagger, rise
+
+    def draw(self, canvas, x, y, t, t_in, t_out=None, anchor="l", a=1.0):
+        if t < t_in:
+            return
+        x0 = x - self.width / 2 if anchor == "c" else x
+        out = 1.0 if t_out is None else 1 - ramp(t, t_out, t_out + 0.45)
+        if out <= 0:
+            return
+        for i, (cx, lay) in enumerate(self.chars):
+            st = t_in + i * self.stagger
+            q = ease(ramp(t, st, st + 0.5))
+            if q <= 0:
+                continue
+            pad = lay.info["pad"]
+            px = x0 + cx - pad
+            py = y - lay.height / 2 + self.rise * (1 - q) - (1 - out) * 20
+            l = with_alpha(lay, q * out * a)
+            safe_paste(canvas, l, int(px), int(py)) if (px < 0 or py < 0 or px + l.width > W or py + l.height > H) else canvas.alpha_composite(l, (int(px), int(py)))
+
+class PhotoKB(Seg):
+    """photo with ken burns window (x,y,w) start->end and kinetic captions"""
+    def __init__(self, path, dur, win0, win1, lines, grad="bottom", tint=(1.0, 1.0, 1.0)):
+        self.img = Image.open(path).convert("RGB")
+        self.dur, self.win0, self.win1, self.lines, self.tint = dur, win0, win1, lines, tint
+        g = np.zeros((H, W, 4), np.uint8)
+        if grad == "bottom":
+            yy = np.linspace(0, 1, H)
+            g[..., 3] = (np.clip((yy - 0.45) / 0.55, 0, 1) ** 1.3 * 235).astype(np.uint8)[:, None]
+        else:
+            xx = np.linspace(0, 1, W)
+            g[..., 3] = (np.clip((xx - 0.38) / 0.4, 0, 1) ** 1.2 * 225).astype(np.uint8)[None]
+        g[..., 1], g[..., 2] = 18, 12
+        self.grad = Image.fromarray(g, "RGBA")
+
+    def frame(self, t):
+        q = ease_io(t / self.dur)
+        x = self.win0[0] + (self.win1[0] - self.win0[0]) * q
+        y = self.win0[1] + (self.win1[1] - self.win0[1]) * q
+        w = self.win0[2] + (self.win1[2] - self.win0[2]) * q
+        h = w * 9 / 16
+        img = self.img.transform((W, H), Image.AFFINE, (w / W, 0, x, 0, h / H, y), resample=Image.BICUBIC)
+        arr = np.asarray(img).astype(np.float32) * np.array(self.tint)
+        c = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+        c.alpha_composite(self.grad)
+        for item in self.lines:
+            kind = item[0]
+            if kind == "k":
+                _, kt, lx, ly, tin, anc = item
+                kt.draw(c, lx, ly, t, tin, self.dur - 0.9, anchor=anc)
+            elif kind == "line":
+                _, cx, cy, L, tin = item
+                gold_line(c, cx, cy, L * ease(ramp(t, tin, tin + 0.7)) * (1 - ramp(t, self.dur - 0.9, self.dur - 0.45)), 3)
+        PART.draw(c, t + 30, 0.35)
+        return np.asarray(c.convert("RGB")).astype(np.float32) * VIG
+
+class TitleCard(Seg):
+    dur = 4.2
+    def __init__(self):
+        self.a = Kinetic("TOUS À LA ZIARRA", "cinzel9", 128, track=8, stagger=0.05)
+        self.b = Kinetic("DIMANCHE 17 JANVIER 2027", "mont8", 46, color=(255, 255, 255, 255), track=10, glow=False, stagger=0.025)
+        self.c = Kinetic("THIERNO AMADOU TIDIANE FASS (RTA)", "cinzel7", 40, color=(236, 205, 140, 255), track=6, glow=False, stagger=0.02)
+
+    def frame(self, t):
+        c = BG.copy()
+        c.alpha_composite(pattern_frame(t + 40, 1.0))
+        PART.draw(c, t + 40, 1.0)
+        z = 1 + 0.04 * t / self.dur
+        self.a.draw(c, W / 2, 485, t, 0.2, anchor="c")
+        L = 1150 * ease(ramp(t, 0.9, 1.6))
+        gold_line(c, W / 2, 570, L, 3)
+        if L > 40:
+            diamond(c, W / 2, 570, 9, ramp(t, 1.4, 1.7))
+        self.b.draw(c, W / 2, 640, t, 1.1, anchor="c")
+        self.c.draw(c, W / 2, 345, t, 1.6, anchor="c")
+        return np.asarray(c.convert("RGB")).astype(np.float32) * VIG
+
+def cap(txt, size=60):
+    k = Kinetic(txt, "cinzel9", size, track=4, stagger=0.03)
+    bw = int(k.width + 260)
+    m = Image.new("L", (bw, 200), 0)
+    ImageDraw.Draw(m).rounded_rectangle([40, 55, bw - 40, 145], 40, fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(28)).point(lambda v: int(v * 0.72))
+    back = Image.new("RGBA", m.size, (4, 22, 16, 0))
+    back.putalpha(m)
+    k.back = back
+    return k
+
+CAPS = {
+    "c1": cap("LA FERVEUR DES FIDÈLES"),
+    "c2": cap("UNE COMMUNION SPIRITUELLE"),
+    "c3": cap("DANS LA PAIX ET LE RECUEILLEMENT", 56),
+    "c4": cap("UN HÉRITAGE VIVANT"),
+    "c5": cap("RENDEZ-VOUS EN 2027"),
+}
+
 # ---------------------------------------------------------------- timeline
+P3_LINES = None
 segs = [
     Intro(),
     Portrait(),
-    Clip("01", 0.5, 4.6, (1.0, 1.08), (0.03, 0), lt_anim=True, kick=KICK_2026),
-    Clip("01", 16.5, 4.2, (1.08, 1.0), (-0.03, 0)),
-    Clip("02", 2.5, 7.0, (1.0, 1.1), (0, -0.02)),
-    Clip("03", 1.0, 5.0, (1.04, 1.12), (0, 0)),
-    Clip("01", 27.0, 4.2, (1.1, 1.02), (0.02, 0)),
+    PhotoKB(PHOTO3, 6.2, (0, 8, 1080), (170, 70, 840), [
+        ("k", Kinetic("UN GUIDE", "cinzel7", 54, color=(255, 255, 255, 255), track=10, glow=False), 110, 820, 0.5, "l"),
+        ("k", Kinetic("PROCHE DE SA COMMUNAUTÉ", "cinzel9", 78, track=3), 110, 905, 0.9, "l"),
+        ("line", 470, 965, 720, 1.6)], tint=(1.03, 1.0, 0.97)),
     Photo2(),
-    Clip("08", 0.6, 7.8, (1.0, 1.06), (0, 0), muted=False, lt_anim=True, kick=KICK_WORDS),
+    PhotoKB(PHOTO4, 6.2, (0, 40, 1170), (120, 90, 930), [
+        ("k", Kinetic("UNE FAMILLE  •  UNE FOI  •  UNE MÉMOIRE", "cinzel9", 62, track=3), W / 2, 900, 0.6, "c"),
+        ("line", W / 2, 975, 900, 1.5)], tint=(1.0, 0.98, 1.02)),
+    TitleCard(),
+    Clip("01", 0.5, 4.6, (1.0, 1.08), (0.03, 0), lt_anim=True, kick=KICK_2026, caption=CAPS["c1"]),
+    Clip("01", 16.5, 4.2, (1.08, 1.0), (-0.03, 0), caption=CAPS["c2"]),
+    Clip("02", 2.5, 7.0, (1.0, 1.1), (0, -0.02), caption=CAPS["c3"]),
+    Clip("03", 1.0, 5.0, (1.04, 1.12), (0, 0), caption=CAPS["c4"]),
+    Clip("01", 27.0, 4.2, (1.1, 1.02), (0.02, 0), caption=CAPS["c5"]),
+    Clip("08", 0.6, 7.8, (1.0, 1.06), (0, 0), muted=False, kick=KICK_WORDS),
     Clip("09", 2.2, 15.8, (1.0, 1.07), (0.01, 0), muted=False),
     Clip("10", 0.4, 29.2, (1.0, 1.08), (0, -0.01), muted=False),
     Outro(),
 ]
-trans = ["flash", "zoom", "fade", "flash", "fade", "zoom", "flash", "flash", "fade", "fade", "dark"]
+trans = ["flash", "zoom", "fade", "fade", "flash", "flash", "fade", "flash", "fade", "zoom", "flash", "fade", "fade", "dark"]
 starts = [0.0]
 for s in segs[:-1]:
     starts.append(starts[-1] + s.dur - T)
@@ -594,11 +723,11 @@ def blend(a, b, p, kind):
     if kind == "flash":
         f = 1 - abs(p - 0.5) * 2
         base = a if p < 0.5 else b
-        return base + (np.array([255, 238, 200], np.float32) - base) * (f ** 1.5) * 0.92
+        return base + (np.array([255, 238, 200], np.float32) - base) * (max(f, 0) ** 1.5) * 0.92
     if kind == "dark":
         f = 1 - abs(p - 0.5) * 2
         base = a if p < 0.5 else b
-        return base * (1 - f ** 1.2)
+        return base * (1 - max(f, 0) ** 1.2)
     if kind == "zoom":
         # outgoing zooms in & fades, incoming settles from slight zoom
         z = 1 + 0.25 * ease_io(p)
