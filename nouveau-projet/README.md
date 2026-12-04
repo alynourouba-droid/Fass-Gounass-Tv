@@ -1,23 +1,21 @@
-# Nouveau projet — site web
+# Fass Gounass TV — site web
 
-Site web statique (HTML, CSS, JavaScript).
+Site statique d'une seule page (`index.html`), prêt à être déployé sur Vercel.
+Les images, l'audio et les PDF sont intégrés directement dans le fichier.
 
-## Structure
+## Sections
 
-```
-nouveau-projet/
-├── index.html      # Page principale
-├── css/style.css   # Styles
-├── js/main.js      # Scripts
-└── images/         # Images du site
-```
+Accueil · Images · Audio · Livres · Vidéos · Journal · Profil · Contact
 
-## Voir le site
-
-Ouvrez `index.html` dans un navigateur, ou lancez un petit serveur local :
+## Voir le site en local
 
 ```
 python3 -m http.server 8000
 ```
 
-puis allez sur http://localhost:8000
+puis ouvrez http://localhost:8000
+
+## Déployer sur Vercel
+
+Importez le dépôt sur vercel.com et choisissez `nouveau-projet` comme
+« Root Directory » (aucune commande de build nécessaire).
