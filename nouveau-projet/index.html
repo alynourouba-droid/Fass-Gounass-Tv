@@ -279,7 +279,14 @@ footer{border-top-color:#9a6236}
       try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
       d.save({filename:'Taal-Ishtiyaqi.pdf',data:new Blob([a],{type:'application/pdf'})}).catch(function(){});}catch(e){}
     });
-  }).catch(function(){});}
+  }).catch(function(){});}else{dl.hidden=false;
+    dl.addEventListener('click',function(){
+      try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
+      var u=URL.createObjectURL(new Blob([a],{type:'application/pdf'})),l=document.createElement('a');
+      l.href=u;l.download='Taal-Ishtiyaqi.pdf';document.body.appendChild(l);l.click();l.remove();
+      setTimeout(function(){URL.revokeObjectURL(u)},2000);}catch(e){}
+    });
+  }
 })();
 </script>
 <script>
@@ -293,7 +300,14 @@ footer{border-top-color:#9a6236}
       try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
       d.save({filename:'Poeme-Prophete.pdf',data:new Blob([a],{type:'application/pdf'})}).catch(function(){});}catch(e){}
     });
-  }).catch(function(){});}
+  }).catch(function(){});}else{dl.hidden=false;
+    dl.addEventListener('click',function(){
+      try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
+      var u=URL.createObjectURL(new Blob([a],{type:'application/pdf'})),l=document.createElement('a');
+      l.href=u;l.download='Poeme-Prophete.pdf';document.body.appendChild(l);l.click();l.remove();
+      setTimeout(function(){URL.revokeObjectURL(u)},2000);}catch(e){}
+    });
+  }
 })();
 </script>
 <script>
@@ -307,7 +321,14 @@ footer{border-top-color:#9a6236}
       try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
       d.save({filename:'Yimre-Ceerno-Daaka.pdf',data:new Blob([a],{type:'application/pdf'})}).catch(function(){});}catch(e){}
     });
-  }).catch(function(){});}
+  }).catch(function(){});}else{dl.hidden=false;
+    dl.addEventListener('click',function(){
+      try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
+      var u=URL.createObjectURL(new Blob([a],{type:'application/pdf'})),l=document.createElement('a');
+      l.href=u;l.download='Yimre-Ceerno-Daaka.pdf';document.body.appendChild(l);l.click();l.remove();
+      setTimeout(function(){URL.revokeObjectURL(u)},2000);}catch(e){}
+    });
+  }
 })();
 </script>
 <script>
@@ -321,7 +342,14 @@ footer{border-top-color:#9a6236}
       try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
       d.save({filename:'Yimre-Daaka.pdf',data:new Blob([a],{type:'application/pdf'})}).catch(function(){});}catch(e){}
     });
-  }).catch(function(){});}
+  }).catch(function(){});}else{dl.hidden=false;
+    dl.addEventListener('click',function(){
+      try{var s=atob(PDF),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
+      var u=URL.createObjectURL(new Blob([a],{type:'application/pdf'})),l=document.createElement('a');
+      l.href=u;l.download='Yimre-Daaka.pdf';document.body.appendChild(l);l.click();l.remove();
+      setTimeout(function(){URL.revokeObjectURL(u)},2000);}catch(e){}
+    });
+  }
 })();
 </script>
 <script>
